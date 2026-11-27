@@ -41,10 +41,12 @@ jobs:
 
       - name: Set Android app icons
         run: |
-          for dir in android/app/src/main/res/mipmap-*; do
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi; do
             if [ -d "$dir" ]; then
-              cp icon-192.png "$dir/ic_launcher.png" || true
-              cp icon-192.png "$dir/ic_launcher_round.png" || true
+              cp icon-192.png "$dir/ic_launcher.png"
+              cp icon-192.png "$dir/ic_launcher_round.png"
+              cp icon-192.png "$dir/ic_launcher_foreground.png" || true
             fi
           done
           if [ -d android/app/src/main/res/mipmap-xxxhdpi ]; then
