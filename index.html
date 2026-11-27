@@ -407,10 +407,10 @@
             <p class="text-xs text-slate-400">Luz, agua, TAG, créditos en cuotas y sueldo</p>
           </div>
           <div class="flex items-center gap-1.5">
-            <button id="btnCloneFixedBills" type="button" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-[11px] font-bold active:scale-95 transition" title="Generar cuentas fijas para este mes">
-              🔄 Repetir Fijos
+            <button id="btnCloneFixedBills" type="button" class="px-2.5 py-2 bg-[#171C26] hover:border-[#00F0FF]/40 border border-white/10 text-[#00F0FF] rounded-xl text-[11px] font-bold active:scale-95 transition" title="Repetir todos los movimientos del mes anterior">
+              🔄 Repetir Mes Ant.
             </button>
-            <button id="btnOpenExpenseModal" type="button" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold active:scale-95 transition shadow-lg shadow-emerald-950/50">
+            <button id="btnOpenExpenseModal" type="button" class="px-3 py-2 bg-[#00F0FF] hover:bg-[#00D8EB] text-[#0B121E] rounded-xl text-xs font-extrabold active:scale-95 transition shadow-lg">
               + Anotar
             </button>
           </div>
@@ -3135,36 +3135,48 @@
       const cloneFixedBtn = document.getElementById('btnCloneFixedBills');
       if (cloneFixedBtn) {
         cloneFixedBtn.addEventListener('click', function() {
-          const targetMonth = selectedMonth === 'all' ? '2026-12' : selectedMonth;
-          const baseFixed = [
-            { category: 'Luz', amount: 35000, day: '18', method: 'Débito', note: 'Cuenta mensual luz' },
-            { category: 'Agua', amount: 18000, day: '10', method: 'Débito', note: 'Cuenta mensual agua' },
-            { category: 'TAG / Peajes', amount: 30000, day: '22', method: 'Crédito', note: 'Autopistas' }
-          ];
+          haptic(12);
+          const targetMonth = selectedMonth === 'all' ? new Date().toISOString().slice(0, 7) : selectedMonth;
+          const prevMonth = addMonthsToISO(targetMonth + '-01', -1).slice(0, 7);
+          const prevItems = expenses.filter(function(e) {
+            return e.date && e.date.indexOf(prevMonth) === 0;
+          });
+          if (prevItems.length === 0) {
+            showToast('No hay movimientos en ' + formatMonthShort(prevMonth));
+            return;
+          }
           let added = 0;
-          baseFixed.forEach(function(tpl) {
+          prevItems.slice().reverse().forEach(function(item) {
             const exists = expenses.some(function(e) {
-              return e.date && e.date.indexOf(targetMonth) === 0 && e.category === tpl.category;
+              return e.date && e.date.indexOf(targetMonth) === 0 &&
+                e.category === item.category &&
+                e.amount === item.amount &&
+                (e.note || '') === (item.note || '') &&
+                e.type === item.type;
             });
             if (!exists) {
+              const nextDate = addMonthsToISO(item.date || (prevMonth + '-01'), 1);
+              const nextDue = item.dueDate ? addMonthsToISO(item.dueDate, 1) : '';
               expenses.unshift({
-                id: 'fix_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-                date: targetMonth + '-01',
-                dueDate: targetMonth + '-' + tpl.day,
-                type: 'Gasto Fijo',
-                category: tpl.category,
-                amount: tpl.amount,
-                method: tpl.method,
-                status: 'Pendiente',
-                note: tpl.note,
-                installmentLabel: ''
+                id: 'rep_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+                date: nextDate,
+                dueDate: nextDue,
+                type: item.type || 'Gasto Fijo',
+                category: item.category || 'Otro Gasto',
+                amount: item.amount || 0,
+                method: item.method || 'Débito',
+                status: item.type === 'Ingreso' ? 'Pagado' : 'Pendiente',
+                note: item.note || '',
+                paymentUrl: item.paymentUrl || '',
+                installmentLabel: item.installmentLabel || ''
               });
               added++;
             }
           });
           safeStorage.set('finanzaspro_expenses', expenses);
+          populateMonthSelector();
           renderApp();
-          showToast(added > 0 ? ('¡' + added + ' cuentas fijas creadas en ' + targetMonth + '!') : 'Las cuentas fijas de este mes ya existen');
+          showToast(added > 0 ? ('¡' + added + ' movimientos repetidos de ' + formatMonthShort(prevMonth) + '!') : 'Todo lo de ' + formatMonthShort(prevMonth) + ' ya está repetido');
         });
       }
 
